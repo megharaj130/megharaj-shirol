@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FastAPI + SQLite + Huey</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; margin: 2rem; }
+    form, table { max-width: 800px; }
+    input, textarea, button { padding: 0.5rem; font-size: 1rem; }
+    input, textarea { width: 100%; margin-bottom: 0.5rem; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+    th, td { border: 1px solid #ddd; padding: 0.5rem; }
+    th { background: #f8f8f8; text-align: left; }
+    .status { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>FastAPI + SQLite + Huey</h1>
+  <p>Create an item and let the background worker process it.</p>
+
+  <form id="create-form">
+    <label>
+      Name
+      <input id="name" name="name" placeholder="Item name" required />
+    </label>
+    <label>
+      Description
+      <textarea id="description" name="description" placeholder="Optional description"></textarea>
+    </label>
+    <button type="submit">Create Item</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Name</th>
+        <th>Status</th>
+        <th>Result</th>
+        <th>Created</th>
+      </tr>
+    </thead>
+    <tbody id="items"></tbody>
+  </table>
+
+  <script>
+    const form = document.getElementById('create-form');
+    const itemsBody = document.getElementById('items');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('name').value.trim();
+      const description = document.getElementById('description').value.trim();
+      if (!name) return;
+
+      await fetch('/api/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, description })
+      });
+
+      form.reset();
+      await loadItems();
+    });
+
+    async function loadItems() {
+      const res = await fetch('/api/items');
+      const data = await res.json();
+      itemsBody.innerHTML = data.map(item => `
+        <tr>
+          <td>${item.id}</td>
+          <td>${item.name}</td>
+          <td class="status">${item.status}</td>
+          <td>${item.result ?? ''}</td>
+          <td>${new Date(item.created_at).toLocaleString()}</td>
+        </tr>
+      `).join('');
+    }
+
+    // initial load and poll every 2s
+    loadItems();
+    setInterval(loadItems, 2000);
+  </script>
+</body>
+</html>
